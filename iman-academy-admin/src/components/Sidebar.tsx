@@ -6,17 +6,30 @@ import { useState } from 'react'
 import { SIDEBAR_LINKS } from '../consts/sidebar'
 import { useActiveLink } from '../hooks/useActiveLink'
 import { cn } from '../lib/cn'
+import { useNavigationGuard } from '../providers/navigation-guard-provider'
 
 export const Sidebar = () => {
 	const pathname = usePathname()
-	const isCoursePage = /^\/courses\/[^/]+(?:\/|$)/.test(pathname) || /^\/edit-lesson\/[^/]+\/step\/[^/]+$/.test(pathname)
+	const isCoursePage =
+		/^\/courses\/[^/]+(?:\/|$)/.test(pathname) ||
+		/^\/edit-lesson\/[^/]+\/step\/[^/]+$/.test(pathname)
 
-
-	return <SidebarMenu key={ isCoursePage ? 'course' : 'app'} initiallyCollapsed={isCoursePage &&  pathname !== '/courses/create'} />
+	return (
+		<SidebarMenu
+			key={isCoursePage ? 'course' : 'app'}
+			initiallyCollapsed={isCoursePage && pathname !== '/courses/create'}
+		/>
+	)
 }
 
-const SidebarMenu = ({ initiallyCollapsed }: { initiallyCollapsed: boolean }) => {
+const SidebarMenu = ({
+	initiallyCollapsed,
+}: {
+	initiallyCollapsed: boolean
+}) => {
 	const { getActiveLink } = useActiveLink()
+	const { canNavigate } = useNavigationGuard()
+
 	const [isCollapsed, setIsCollapsed] = useState(initiallyCollapsed)
 
 	return (
@@ -47,16 +60,25 @@ const SidebarMenu = ({ initiallyCollapsed }: { initiallyCollapsed: boolean }) =>
 							/>
 							<Link
 								href={link.href}
+								onNavigate={(event) => {
+									if (!canNavigate()) {
+										event.preventDefault()
+									}
+								}}
 								className={cn(
 									'flex items-center h-full flex-1 rounded-[4px]',
-									isCollapsed ? 'justify-center px-2' : 'gap-[13px] pl-[10px] pr-5',
+									isCollapsed
+										? 'justify-center px-2'
+										: 'gap-[13px] pl-[10px] pr-5',
 									active &&
 										'bg-color_brand_primary text-color_text_white font-medium'
 								)}
 								title={isCollapsed ? link.label : undefined}
 							>
 								{<link.icon />}
-								<span className={isCollapsed ? 'sr-only' : undefined}>{link.label}</span>
+								<span className={isCollapsed ? 'sr-only' : undefined}>
+									{link.label}
+								</span>
 							</Link>
 						</li>
 					)
@@ -74,7 +96,10 @@ const SidebarMenu = ({ initiallyCollapsed }: { initiallyCollapsed: boolean }) =>
 					fill='none'
 					stroke='currentColor'
 					strokeWidth='2'
-					className={cn('h-5 w-5 transition-transform', isCollapsed && 'rotate-180')}
+					className={cn(
+						'h-5 w-5 transition-transform',
+						isCollapsed && 'rotate-180'
+					)}
 					aria-hidden='true'
 				>
 					<path d='m15 18-6-6 6-6' />

@@ -8,6 +8,7 @@ import { NotificationIcon } from './icons/NotificationIcon'
 import { PlusIcon } from './icons/PlusIcon'
 
 import { useState } from 'react'
+import { useNavigationGuard } from '../providers/navigation-guard-provider'
 import { UserProfile } from './UserProfile'
 import { Button } from './ui/Button'
 import { SearchInput } from './ui/SearchInput'
@@ -15,6 +16,13 @@ import { SearchInput } from './ui/SearchInput'
 export const Header = () => {
 	const [value, setValue] = useState('')
 	const router = useRouter()
+	const { canNavigate } = useNavigationGuard()
+
+	const handleCreateCourse = () => {
+		if (!canNavigate()) return
+
+		router.push('/courses/create')
+	}
 
 	return (
 		<header className='px-10 py-[31px] border-b border-[#ADADAD] bg-color_bg_white flex items-center justify-between'>
@@ -25,7 +33,7 @@ export const Header = () => {
 					value={value}
 					placeholder='Поиск курсов, уроков, студентов....'
 				/>
-				<Button className='h-[36px]' onClick={() => router.push('/courses/create')}>
+				<Button className='h-[36px]' onClick={handleCreateCourse}>
 					<PlusIcon />
 					Создать курс
 				</Button>

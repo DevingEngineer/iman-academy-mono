@@ -1,4 +1,4 @@
-import { SubmoduleEditor } from '@/src/components/SubmoduleEditor'
+import { SubmoduleEditor } from '@/src/modules/courses/components/lesson-editor/SubmoduleEditor'
 
 type EditLessonPageProps = {
 	params: Promise<{ lessonId: string; stepNumber: string }>

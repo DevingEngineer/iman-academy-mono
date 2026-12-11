@@ -1,25 +1,42 @@
-// store/auth.ts
-import { create } from "zustand";
-import type { CurrentUserResponse } from "../types";
+import { create } from 'zustand'
+import type { CurrentUserResponse } from '../types'
 
-interface AuthState {
-  accessToken: string | null;
-  user: CurrentUserResponse | null;
-  email: string | null;
-  role: string | null;
-  setAccessToken: (token: string | null) => void;
-  setUser: (user: CurrentUserResponse | null) => void;
-  setEmail: (email: string | null) => void;
-  setRole: (role: string | null) => void;
+type SessionData = {
+	accessToken: string
+	email: string | null
+	role: string | null
+}
+
+type AuthData = {
+	accessToken: string | null
+	user: CurrentUserResponse | null
+	email: string | null
+	role: string | null
+}
+
+interface AuthState extends AuthData {
+	setUser: (user: CurrentUserResponse | null) => void
+	setSession: (session: SessionData, resetUser?: boolean) => void
+	clearSession: () => void
+}
+
+const INITIAL_AUTH_STATE: AuthData = {
+	accessToken: null,
+	user: null,
+	email: null,
+	role: null,
 }
 
 export const useAuthStore = create<AuthState>((set) => ({
-  accessToken: null,
-  user: null,
-  email: null,
-  role: null,
-  setAccessToken: (token) => set({ accessToken: token }),
-  setUser: (user) => set({ user }),
-  setEmail: (email) => set({ email }),
-  setRole: (role) => set({ role }),
-}));
+	...INITIAL_AUTH_STATE,
+
+	setUser: (user) => set({ user }),
+
+	setSession: (session, resetUser = false) =>
+		set((state) => ({
+			...session,
+			user: resetUser ? null : state.user,
+		})),
+
+	clearSession: () => set(INITIAL_AUTH_STATE),
+}))

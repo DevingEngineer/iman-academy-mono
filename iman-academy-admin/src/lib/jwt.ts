@@ -1,58 +1,70 @@
-/**
- * Decodes a JWT token and extracts the payload.
- * Note: This only decodes the token, it does NOT verify the signature.
- * Signature verification should be done on the backend.
- */
-export function decodeJWT(token: string): Record<string, any> | null {
-  try {
-    const parts = token.split('.');
-    if (parts.length !== 3) {
-      console.error('Invalid JWT format');
-      return null;
-    }
+import { isRecord } from './is-record'
 
-    // Decode the payload (second part)
-    const payload = parts[1];
-    
-    // Add padding if needed
-    const padded = payload + '='.repeat((4 - payload.length % 4) % 4);
-    
-    // Decode from base64
-    const decoded = atob(padded);
-    
-    // Parse JSON
-    const parsed = JSON.parse(decoded);
-    return parsed;
-  } catch (error) {
-    console.error('Failed to decode JWT:', error);
-    return null;
-  }
+function decodeJWT(token: string): Record<string, unknown> | null {
+	try {
+		const parts = token.split('.')
+
+		if (parts.length !== 3) {
+			console.error('Invalid JWT format')
+			return null
+		}
+
+		const payload = parts[1].replace(/-/g, '+').replace(/_/g, '/')
+
+		const padded = payload + '='.repeat((4 - (payload.length % 4)) % 4)
+
+		const binary = atob(padded)
+
+		const bytes = Uint8Array.from(binary, (character) =>
+			character.charCodeAt(0)
+		)
+
+		const decoded = new TextDecoder().decode(bytes)
+		const parsed: unknown = JSON.parse(decoded)
+		return isRecord(parsed) ? parsed : null
+	} catch {
+		console.error('Failed to decode JWT')
+		return null
+	}
 }
 
-/**
- * Extracts email and role from a JWT token
- */
-export function extractEmailAndRole(token: string | null): { email: string | null; role: string | null } {
-  if (!token) {
-    return { email: null, role: null };
-  }
+function getStringClaim(...claims: unknown[]): string | null {
+	for (const claim of claims) {
+		if (typeof claim === 'string' && claim.length > 0) {
+			return claim
+		}
+	}
 
-  const payload = decodeJWT(token);
-  if (!payload) {
-    return { email: null, role: null };
-  }
+	return null
+}
 
-  // Common JWT claim names for email
-  const email = payload.email || 
-    payload['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress'] ||
-    payload.sub || 
-    null;
+export function extractEmailAndRole(token: string | null): {
+	email: string | null
+	role: string | null
+} {
+	if (!token) {
+		return { email: null, role: null }
+	}
 
-  // Role can be in different formats
-  const role = payload.role || 
-    payload['http://schemas.microsoft.com/ws/2008/06/identity/claims/role'] ||
-    payload.roles || 
-    null;
+	const payload = decodeJWT(token)
 
-  return { email, role };
+	if (!payload) {
+		return { email: null, role: null }
+	}
+
+	const email = getStringClaim(
+		payload.email,
+		payload[
+			'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress'
+		],
+		payload.sub
+	)
+
+	const role = getStringClaim(
+		payload.role,
+		payload['http://schemas.microsoft.com/ws/2008/06/identity/claims/role'],
+		payload.roles
+	)
+
+	return { email, role }
 }

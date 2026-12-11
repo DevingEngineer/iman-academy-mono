@@ -1,5 +1,5 @@
+import { CoursesProgress } from '@/src/modules/courses/components/courses-progress/CoursesProgress'
 import { PageHeader } from '../../components/ui/PageHeader'
-import { CoursesProgress } from '../../modules/courses-progress'
 import { Metrics } from '../../modules/metrics'
 import { RecentActivity } from '../../modules/recent-activity'
 

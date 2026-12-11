@@ -1,13 +1,7 @@
-import { CourseSettings } from '@/src/components/courses/CourseSettings'
+import { CourseSettings } from '@/src/modules/courses/components/course-settings/CourseSettings'
 
-type CourseSettingsPageProps = {
-	params: Promise<{ slug: string }>
-}
-
-const CourseSettingsPage = async ({ params }: CourseSettingsPageProps) => {
-	const { slug } = await params
-
-	return <CourseSettings courseSlug={slug} />
+const CourseSettingsPage = () => {
+	return <CourseSettings />
 }
 
 export default CourseSettingsPage

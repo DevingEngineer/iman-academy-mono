@@ -1,4 +1,4 @@
-import { CourseOverview } from '@/src/components/CourseOverview'
+import { CourseOverview } from '@/src/modules/courses/components/course-overview/CourseOverview'
 
 type CourseOverviewPageProps = {
 	params: Promise<{ slug: string }>

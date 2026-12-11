@@ -1,116 +1,357 @@
-import axios, { AxiosError, InternalAxiosRequestConfig } from "axios";
-import { useAuthStore } from "./store/auth";
+import axios, {
+	AxiosError,
+	CanceledError,
+	InternalAxiosRequestConfig,
+} from 'axios'
+import {
+	applySession,
+	canRefreshSession,
+	expireSession,
+	getSessionVersion,
+	isAuthTransitionActive,
+	isSessionCurrent,
+} from './lib/auth-lifecycle'
+import { useAuthStore } from './store/auth'
+import type { TokenResponse } from './types'
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL as string;
+const API_URL = process.env.NEXT_PUBLIC_API_URL as string
+const HTTP_TIMEOUT_MS = 30_000
+const AUTH_TIMEOUT_MS = 15_000
 
-// ⚠️ CONFIRM WITH BACKEND: these must match whatever cookie/header names
-// your ASP.NET Core antiforgery setup actually uses. "XSRF-TOKEN" /
-// "X-XSRF-TOKEN" is the common .NET default, but it's a project-level
-// config choice — check Program.cs / the antiforgery options.
-const CSRF_COOKIE_NAME = "XSRF-TOKEN";
-const CSRF_HEADER_NAME = "X-XSRF-TOKEN";
+const CSRF_COOKIE_NAME = 'XSRF-TOKEN'
+const CSRF_HEADER_NAME = 'X-XSRF-TOKEN'
+
+const REFRESH_ENDPOINT = '/api/auth/frontend/refresh-token'
+
+const AUTH_TRANSITION_ENDPOINTS = new Set([
+	'/api/auth/frontend/login',
+	'/api/auth/frontend/google-id-token',
+	'/api/auth/frontend/google-code',
+	'/api/auth/frontend/logout',
+])
+
+const AUTH_ENDPOINTS_WITHOUT_REFRESH = new Set([
+	...AUTH_TRANSITION_ENDPOINTS,
+	'/api/auth/frontend/register',
+	'/api/auth/frontend/forgot-password',
+	'/api/auth/frontend/reset-password',
+	REFRESH_ENDPOINT,
+])
+
+type SessionRequestConfig = InternalAxiosRequestConfig & {
+	_retry?: boolean
+	_sessionVersion?: number
+}
 
 export const http = axios.create({
-  baseURL: API_URL,
-  withCredentials: true, // required: sends the refresh-token + antiforgery cookies
-});
+	baseURL: API_URL,
+	withCredentials: true,
+	timeout: HTTP_TIMEOUT_MS,
+})
 
 function readCookie(name: string): string | null {
-  if (typeof document === "undefined") return null; // SSR guard
-  const match = document.cookie.match(new RegExp(`(?:^|; )${name}=([^;]*)`));
-  return match ? decodeURIComponent(match[1]) : null;
+	if (typeof document === 'undefined') return null
+
+	const prefix = `${name}=`
+
+	const cookie = document.cookie
+		.split(';')
+		.map((item) => item.trim())
+		.find((item) => item.startsWith(prefix))
+
+	if (!cookie) return null
+
+	const value = cookie.slice(prefix.length)
+
+	try {
+		const decoded = decodeURIComponent(value)
+
+		return decoded.trim().length > 0 ? decoded : null
+	} catch (error: unknown) {
+		if (error instanceof URIError) {
+			return null
+		}
+
+		throw error
+	}
 }
 
-let csrfReady: Promise<void> | null = null;
+let csrfPromise: Promise<void> | null = null
 
-/**
- * Fetches the antiforgery cookie once per session. Call this before any
- * mutating request to /api/auth/frontend/* (login, register, etc.) — the
- * auth.ts helpers already do this for you.
- */
 export function ensureCsrfCookie(): Promise<void> {
-  if (!csrfReady) {
-    csrfReady = axios
-      .get(`${API_URL}/api/auth/frontend/csrf-cookie-token`, { withCredentials: true })
-      .then(() => undefined)
-      .catch((err) => {
-        csrfReady = null; // allow retry on next call
-        throw err;
-      });
-  }
-  return csrfReady;
+	if (csrfPromise) {
+		return csrfPromise
+	}
+
+	if (readCookie(CSRF_COOKIE_NAME)) {
+		return Promise.resolve()
+	}
+
+	const promise: Promise<void> = axios
+		.get(`${API_URL}/api/auth/frontend/csrf-cookie-token`, {
+			withCredentials: true,
+			timeout: AUTH_TIMEOUT_MS,
+		})
+		.then(() => undefined)
+		.finally(() => {
+			if (csrfPromise === promise) {
+				csrfPromise = null
+			}
+		})
+
+	csrfPromise = promise
+
+	return promise
 }
 
-// Attach bearer token + CSRF header to every outgoing request
-http.interceptors.request.use((config: InternalAxiosRequestConfig) => {
-  const token = useAuthStore.getState().accessToken;
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
+// Shared refresh request
 
-  const method = (config.method ?? "get").toLowerCase();
-  if (method !== "get") {
-    const csrfToken = readCookie(CSRF_COOKIE_NAME);
-    if (csrfToken) {
-      config.headers[CSRF_HEADER_NAME] = csrfToken;
-    }
-  }
+let refreshPromise: Promise<TokenResponse> | null = null
 
-  return config;
-});
+async function requestRefresh(version: number): Promise<TokenResponse> {
+	try {
+		await ensureCsrfCookie()
 
-// Auto-refresh on 401, with request queueing so parallel calls don't each
-// trigger their own refresh.
-let isRefreshing = false;
-let queue: { resolve: (token: string) => void; reject: (err: unknown) => void }[] = [];
+		if (!canRefreshSession(version)) {
+			throw new CanceledError('Authentication session changed')
+		}
 
-function flushQueue(error: unknown, token: string | null) {
-  queue.forEach(({ resolve, reject }) => (error ? reject(error) : resolve(token as string)));
-  queue = [];
+		const csrfToken = readCookie(CSRF_COOKIE_NAME)
+
+		const { data } = await axios.post<TokenResponse>(
+			`${API_URL}${REFRESH_ENDPOINT}`,
+			{},
+			{
+				withCredentials: true,
+				timeout: AUTH_TIMEOUT_MS,
+				headers: csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : undefined,
+			}
+		)
+
+		if (!canRefreshSession(version)) {
+			throw new CanceledError('Authentication session changed')
+		}
+
+		applySession(data?.accessToken)
+
+		return data
+	} catch (error: unknown) {
+		expireSession(version)
+
+		throw error
+	}
 }
+
+export function refreshAccessToken(): Promise<TokenResponse> {
+	const version = getSessionVersion()
+
+	if (!canRefreshSession(version)) {
+		return Promise.reject(new CanceledError('Session refresh is unavailable'))
+	}
+
+	if (refreshPromise) {
+		return refreshPromise
+	}
+
+	const promise: Promise<TokenResponse> = requestRefresh(version).finally(
+		() => {
+			if (refreshPromise === promise) {
+				refreshPromise = null
+			}
+		}
+	)
+
+	refreshPromise = promise
+
+	return promise
+}
+
+export async function waitForPendingRefresh(): Promise<void> {
+	const pending = refreshPromise
+
+	if (!pending) return
+
+	try {
+		await pending
+	} catch {
+		// An invalidated refresh must settle before
+		// starting a new authentication operation.
+	}
+}
+
+function waitForRefresh(
+	promise: Promise<TokenResponse>,
+	signal?: InternalAxiosRequestConfig['signal']
+): Promise<TokenResponse> {
+	if (!signal) return promise
+
+	return new Promise<TokenResponse>((resolve, reject) => {
+		const cleanup = () => {
+			signal.removeEventListener?.('abort', handleAbort)
+		}
+
+		const handleAbort = () => {
+			cleanup()
+			reject(new CanceledError())
+		}
+
+		promise.then(
+			(data) => {
+				cleanup()
+				resolve(data)
+			},
+			(error: unknown) => {
+				cleanup()
+				reject(error)
+			}
+		)
+
+		if (signal.aborted) {
+			handleAbort()
+			return
+		}
+
+		signal.addEventListener?.('abort', handleAbort, {
+			once: true,
+		})
+	})
+}
+
+// Request interceptor
+
+http.interceptors.request.use(async (config: InternalAxiosRequestConfig) => {
+	const request = config as SessionRequestConfig
+
+	if (
+		request._sessionVersion !== undefined &&
+		!isSessionCurrent(request._sessionVersion)
+	) {
+		throw new CanceledError('Authentication session changed')
+	}
+
+	if (
+		isAuthTransitionActive() &&
+		!AUTH_TRANSITION_ENDPOINTS.has(request.url ?? '')
+	) {
+		throw new CanceledError('Authentication operation in progress')
+	}
+
+	const version = getSessionVersion()
+
+	request._sessionVersion = version
+
+	const method = (request.method ?? 'get').toLowerCase()
+
+	const requiresCsrf =
+		method !== 'get' && method !== 'head' && method !== 'options'
+
+	if (requiresCsrf) {
+		await ensureCsrfCookie()
+	}
+
+	if (request.signal?.aborted || !isSessionCurrent(version)) {
+		throw new CanceledError('Request is no longer active')
+	}
+
+	const token = useAuthStore.getState().accessToken
+
+	if (token) {
+		request.headers.Authorization = `Bearer ${token}`
+	} else {
+		request.headers.delete('Authorization')
+	}
+
+	request.headers.delete(CSRF_HEADER_NAME)
+
+	if (requiresCsrf) {
+		const csrfToken = readCookie(CSRF_COOKIE_NAME)
+
+		if (csrfToken) {
+			request.headers[CSRF_HEADER_NAME] = csrfToken
+		}
+	}
+
+	return request
+})
+
+// Response interceptor
 
 http.interceptors.response.use(
-  (res) => res,
-  async (error: AxiosError) => {
-    const original = error.config as (InternalAxiosRequestConfig & { _retry?: boolean }) | undefined;
+	(response) => {
+		const request = response.config as SessionRequestConfig
 
-    if (error.response?.status !== 401 || !original || original._retry) {
-      return Promise.reject(error);
-    }
+		if (
+			request._sessionVersion !== undefined &&
+			!isSessionCurrent(request._sessionVersion)
+		) {
+			throw new CanceledError('Authentication session changed')
+		}
 
-    // Don't try to refresh off the back of the refresh call itself
-    if (original.url?.includes("/refresh-token")) {
-      useAuthStore.getState().setAccessToken(null);
-      return Promise.reject(error);
-    }
+		return response
+	},
 
-    if (isRefreshing) {
-      return new Promise<string>((resolve, reject) => queue.push({ resolve, reject })).then((token) => {
-        original.headers.Authorization = `Bearer ${token}`;
-        return http(original);
-      });
-    }
+	async (error: AxiosError) => {
+		const original = error.config as SessionRequestConfig | undefined
 
-    original._retry = true;
-    isRefreshing = true;
+		if (!original) {
+			return Promise.reject(error)
+		}
 
-    try {
-      const { data } = await axios.post<{ accessToken: string }>(
-        `${API_URL}/api/auth/frontend/refresh-token`,
-        {},
-        { withCredentials: true }
-      );
-      useAuthStore.getState().setAccessToken(data.accessToken);
-      flushQueue(null, data.accessToken);
-      original.headers.Authorization = `Bearer ${data.accessToken}`;
-      return http(original);
-    } catch (refreshError) {
-      flushQueue(refreshError, null);
-      useAuthStore.getState().setAccessToken(null);
-      if (typeof window !== "undefined") window.location.href = "/login";
-      return Promise.reject(refreshError);
-    } finally {
-      isRefreshing = false;
-    }
-  }
-);
+		const version = original._sessionVersion
+
+		if (version !== undefined && !isSessionCurrent(version)) {
+			return Promise.reject(
+				new CanceledError('Authentication session changed')
+			)
+		}
+
+		if (error.response?.status !== 401 || original._retry) {
+			return Promise.reject(error)
+		}
+
+		if (original.signal?.aborted) {
+			return Promise.reject(new CanceledError())
+		}
+
+		if (AUTH_ENDPOINTS_WITHOUT_REFRESH.has(original.url ?? '')) {
+			return Promise.reject(error)
+		}
+
+		if (version === undefined || !canRefreshSession(version)) {
+			return Promise.reject(error)
+		}
+
+		const currentToken = useAuthStore.getState().accessToken
+
+		if (!currentToken) {
+			return Promise.reject(error)
+		}
+
+		original._retry = true
+
+		const requestAuthorization = original.headers.get('Authorization')
+
+		// A different request may have already refreshed the token.
+		if (requestAuthorization !== `Bearer ${currentToken}`) {
+			original.headers.Authorization = `Bearer ${currentToken}`
+
+			return http(original)
+		}
+
+		await waitForRefresh(refreshAccessToken(), original.signal)
+
+		if (original.signal?.aborted || !canRefreshSession(version)) {
+			throw new CanceledError('Request is no longer active')
+		}
+
+		const refreshedToken = useAuthStore.getState().accessToken
+
+		if (!refreshedToken) {
+			throw new CanceledError('Authentication session expired')
+		}
+
+		original.headers.Authorization = `Bearer ${refreshedToken}`
+
+		return http(original)
+	}
+)

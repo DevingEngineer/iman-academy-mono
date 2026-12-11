@@ -1,22 +1,30 @@
-"use client";
+'use client'
 
-import { useEffect, useState } from "react";
-import { refreshSession } from "../auth";
+import { useEffect, useState } from 'react'
+import { refreshSession } from '../auth'
 
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
-  const [ready, setReady] = useState(false);
+	const [ready, setReady] = useState(false)
 
-  useEffect(() => {
-    refreshSession().finally(() => setReady(true));
-  }, []);
+	useEffect(() => {
+		let active = true
 
-  // Swap this for a real splash/skeleton if the blank flash bothers you.
-  if (!ready){
-    return null;
-  }  
-  else {
-      return <> {children} </>;
-  }
+		void refreshSession().finally(() => {
+			if (active) {
+				setReady(true)
+			}
+		})
+
+		return () => {
+			active = false
+		}
+	}, [])
+
+	if (!ready) {
+		return null
+	}
+
+	return <>{children}</>
 }
 
-export default AuthProvider;
+export default AuthProvider

@@ -1,5 +1,6 @@
 import { usePathname } from 'next/navigation'
-import { MatchMode } from '../types/useActiveLink'
+import { safeDecodeURIComponent } from '../lib/safe-decode-uri-component'
+import type { MatchMode } from '../types/useActiveLink'
 
 type UseActiveLinkResult = {
 	getActiveLink: (href: string, mode?: MatchMode) => boolean
@@ -7,7 +8,8 @@ type UseActiveLinkResult = {
 
 export const useActiveLink = (): UseActiveLinkResult => {
 	const pathname = usePathname()
-	const cleanPathName  = decodeURIComponent(pathname);
+	const cleanPathName = safeDecodeURIComponent(pathname)
+
 	const getActiveLink = (href: string, mode: MatchMode = 'exact') => {
 		if (mode === 'exact') {
 			return cleanPathName === href

@@ -1,24 +1,25 @@
-'use client'
-import { useState } from 'react'
 import { FiltersBar } from '@/src/components/filters-bar/FiltersBar'
 import { FiltersGroup } from '@/src/components/filters-bar/FiltersGroup'
 import { FiltersSearch } from '@/src/components/filters-bar/FiltersSearch'
 import { FiltersSelect } from '@/src/components/filters-bar/FiltersSelect'
 
 export const PurchasesFilters = () => {
-	const [search, setSearch] = useState('')
 	return (
 		<FiltersBar>
-			<FiltersSearch placeholder='Поиск: по имени или email' 
-				value={search} 
-                onChange={(str) => setSearch(str)}
-				/>
+			<FiltersSearch
+				placeholder='Поиск по имени, email или ID'
+				ariaLabel='Поиск транзакций'
+				disabled
+			/>
 
 			<FiltersGroup>
-				<FiltersSelect label='Курсы' />
-				<FiltersSelect label='Уровень' />
-				<FiltersSelect label='Язык' />
-				<FiltersSelect label='Статус' />
+				<FiltersSelect label='Все курсы' disabled />
+
+				<FiltersSelect label='Метод оплаты' disabled />
+
+				<FiltersSelect label='Период' disabled />
+
+				<FiltersSelect label='Все статусы' disabled />
 			</FiltersGroup>
 		</FiltersBar>
 	)
