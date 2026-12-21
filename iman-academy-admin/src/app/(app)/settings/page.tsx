@@ -1,16 +1,7 @@
-import { SettingsNav } from '@/src/components/SettingsNav'
-import { PageHeader } from '@/src/components/ui/PageHeader'
+import { PersonalProfile } from '@/src/modules/settings/components/PersonalProfile'
 
 const SettingsPage = () => {
-	return (
-		<>
-			<PageHeader
-				title='Параметры школы'
-				description='Общие сведения, брендинг, оплата, доступ и безопасность, интеграции и импорты.'
-			/>
-			<SettingsNav />
-		</>
-	)
+	return <PersonalProfile />
 }
 
 export default SettingsPage

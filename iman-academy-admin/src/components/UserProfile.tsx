@@ -1,71 +1,78 @@
 'use client'
 
-import Image from 'next/image'
-import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { useState } from 'react'
 import { logout } from '../auth'
-import { useAuthStore } from '../store/auth'
+import { useCurrentUser } from '../hooks/useCurrentUser'
+import { logError } from '../lib/log-error'
+import { useNavigationGuard } from '../providers/navigation-guard-provider'
+import { Avatar } from './ui/Avatar'
+import { DropdownMenu, type DropdownMenuItem } from './ui/DropdownMenu'
 
 export const UserProfile = () => {
-	const [isDropdownOpen, setIsDropdownOpen] = useState(false)
 	const router = useRouter()
-	const user = useAuthStore((s) => s.user)
-	const email = useAuthStore((s) => s.email)
-	const role = useAuthStore((s) => s.role)
+	const { canNavigate } = useNavigationGuard()
+	const { displayName, role } = useCurrentUser()
+
+	const [isLoggingOut, setIsLoggingOut] = useState(false)
+
+	const handleOpenProfile = () => {
+		if (!canNavigate()) return
+
+		router.push('/settings')
+	}
 
 	const handleLogout = async () => {
+		if (isLoggingOut || !canNavigate()) return
+
+		setIsLoggingOut(true)
+
 		try {
 			await logout()
-			setIsDropdownOpen(false)
+
 			router.push('/login')
 		} catch (error) {
-			console.error('Logout failed:', error)
+			logError('Logout failed', error)
+		} finally {
+			setIsLoggingOut(false)
 		}
 	}
 
-	// Display user name or email
-	const displayName = user?.userName || email || 'User'
+	const items: DropdownMenuItem[] = [
+		{
+			id: 'profile',
+			label: 'Личный профиль',
+			onClick: handleOpenProfile,
+		},
+		{
+			id: 'logout',
+			label: 'Выход',
+			color: 'danger',
+			onClick: handleLogout,
+		},
+	]
 
 	return (
-		<div className='relative'>
-			<button
-				onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-				className='flex gap-2 items-center cursor-pointer hover:opacity-75 transition-opacity'
-				aria-label='User menu'
-				aria-expanded={isDropdownOpen}
-			>
-				<div className='rounded-full overflow-hidden'>
-					<Image
-						src='https://placehold.co/40x40.png'
-						alt='user-avatar'
-						width={40}
-						height={40}
-					/>
-				</div>
-				<div>
-					<p className='supporting'>Welcome!</p>
-					<p className='supporting text-xs'>{displayName}</p>
-				</div>
-			</button>
+		<DropdownMenu
+			items={items}
+			disabled={isLoggingOut}
+			ariaLabel={isLoggingOut ? 'Выполняется выход' : 'Меню пользователя'}
+			triggerClassName='flex items-center gap-2 rounded-lg text-left transition-opacity hover:opacity-75'
+			trigger={
+				<>
+					<Avatar name={displayName} />
 
-			{isDropdownOpen && (
-				<div className='absolute right-0 mt-2 w-56 bg-color_bg_white border border-[#ADADAD] rounded-lg shadow-lg z-50'>
-					<div className='px-4 py-3 border-b border-[#ADADAD]'>
-						{email && (
-							<p className='text-xs text-[#ADADAD] truncate'>Email: <span className='text-color_text_primary font-medium'>{email}</span></p>
-						)}
-						{role && (
-							<p className='text-xs text-[#ADADAD] mt-1'>Role: <span className='text-color_text_primary font-medium'>{role}</span></p>
-						)}
-					</div>
-					<button
-						onClick={handleLogout}
-						className='w-full text-left px-4 py-3 text-sm text-color_text_primary hover:bg-color_bg_gray transition-colors'
-					>
-						Выход
-					</button>
-				</div>
-			)}
-		</div>
+					<span className='min-w-0'>
+						<span className='supporting block'>
+							{role || 'Пользователь'}
+						</span>
+
+						<span className='supporting block text-xs'>
+							{displayName}
+						</span>
+					</span>
+				</>
+			}
+		/>
 	)
 }

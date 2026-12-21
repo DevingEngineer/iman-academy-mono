@@ -1,149 +1,172 @@
 'use client'
 
-import { uploadFileWithProgress } from '@/src/lib/uploadFile'
-import { UploadFile } from '@/src/types/file-upload'
-import { useCallback, useRef, useState } from 'react'
-import { FileItem } from './FileItem'
+import { Button } from '@/src/components/ui/Button'
+import { cn } from '@/src/lib/cn'
+import { useRef, useState } from 'react'
 
 type FileDropzoneProps = {
+	onFilesSelected: (files: File[]) => void
+	acceptedTypes?: readonly string[]
 	maxSizeMB?: number
 	multiple?: boolean
+	disabled?: boolean
+	description?: string
+	buttonLabel?: string
+	hint?: string
+	className?: string
 }
 
 export const FileDropzone = ({
+	onFilesSelected,
+	acceptedTypes = [],
 	maxSizeMB = 10,
 	multiple = false,
+	disabled = false,
+	description = 'Перетащите файл сюда',
+	buttonLabel = 'Выбрать файл',
+	hint,
+	className,
 }: FileDropzoneProps) => {
 	const inputRef = useRef<HTMLInputElement>(null)
-	const [files, setFiles] = useState<UploadFile[]>([])
+
 	const [isDragging, setIsDragging] = useState(false)
+	const [error, setError] = useState<string | null>(null)
+
 	const maxSizeBytes = maxSizeMB * 1024 * 1024
 
-	const handleFiles = useCallback(
-		(selected: FileList | null) => {
-			if (!selected) return
+	const handleFiles = (selected: FileList | null) => {
+		if (!selected?.length || disabled) return
 
-			const newFiles: UploadFile[] = Array.from(selected).map((file) => {
-				if (file.size > maxSizeBytes) {
-					return {
-						id: crypto.randomUUID(),
-						file,
-						progress: 0,
-						status: 'error',
-						error: `Max size ${maxSizeMB} MB`,
-					}
-				}
+		const files = Array.from(selected)
 
-				return {
-					id: crypto.randomUUID(),
-					file,
-					progress: 0,
-					status: 'idle',
-				}
-			})
+		setError(null)
 
-			setFiles((prev) => [...prev, ...newFiles])
-		},
-		[maxSizeBytes, maxSizeMB]
-	)
+		if (!multiple && files.length > 1) {
+			setError('Можно выбрать только один файл.')
+			return
+		}
 
-	const onDrop = useCallback(
-		(e: React.DragEvent) => {
-			e.preventDefault()
-			setIsDragging(false)
-			handleFiles(e.dataTransfer.files)
-		},
-		[handleFiles]
-	)
-
-	const onUploadFile = async (uploadFile: UploadFile) => {
-		setFiles((prev) =>
-			prev.map((f) =>
-				f.id === uploadFile.id
-					? { ...f, status: 'uploading', progress: 0 }
-					: f
-			)
-		)
-
-		try {
-			await uploadFileWithProgress(uploadFile.file, (progress) => {
-				setFiles((prev) =>
-					prev.map((f) =>
-						f.id === uploadFile.id ? { ...f, progress } : f
-					)
+		for (const file of files) {
+			const isAccepted =
+				acceptedTypes.length === 0 ||
+				acceptedTypes.some((type) =>
+					type.endsWith('/*')
+						? file.type.startsWith(type.slice(0, -1))
+						: file.type === type
 				)
-			})
 
-			setFiles((prev) =>
-				prev.map((f) =>
-					f.id === uploadFile.id
-						? { ...f, status: 'success', progress: 100 }
-						: f
-				)
-			)
-		} catch {
-			setFiles((prev) =>
-				prev.map((f) =>
-					f.id === uploadFile.id
-						? { ...f, status: 'error', error: 'Upload failed' }
-						: f
-				)
-			)
+			if (!isAccepted) {
+				setError(`Недопустимый формат файла: ${file.name}`)
+				return
+			}
+
+			if (file.size > maxSizeBytes) {
+				setError(`Файл «${file.name}» превышает ${maxSizeMB} МБ.`)
+				return
+			}
+
+			if (file.size === 0) {
+				setError(`Файл «${file.name}» пуст.`)
+				return
+			}
+		}
+
+		onFilesSelected(files)
+	}
+
+	const openFilePicker = () => {
+		if (!disabled) {
+			inputRef.current?.click()
 		}
 	}
 
-	const removeFile = (id: string) => {
-		setFiles((prev) => prev.filter((f) => f.id !== id))
-	}
-
 	return (
-		<div className='w-full space-y-4'>
+		<div className={cn('w-full min-w-0 space-y-2', className)}>
+			<input
+				ref={inputRef}
+				type='file'
+				accept={acceptedTypes.join(',') || undefined}
+				multiple={multiple}
+				disabled={disabled}
+				aria-label={buttonLabel}
+				className='hidden'
+				onChange={(event) => {
+					handleFiles(event.target.files)
+					event.target.value = ''
+				}}
+			/>
+
 			<div
-				onDrop={onDrop}
-				onDragOver={(e) => e.preventDefault()}
-				onDragEnter={() => setIsDragging(true)}
-				onDragLeave={() => setIsDragging(false)}
-				className={`
-					rounded-[14px] border-2 border-dashed
-					p-6 text-center transition
-					${
-						isDragging
-							? 'border-color_system_red bg-color_system_red'
-							: 'border-color_system_blue'
+				onDragOver={(event) => {
+					event.preventDefault()
+
+					if (!disabled) {
+						setIsDragging(true)
 					}
-				`}
+				}}
+				onDragLeave={(event) => {
+					const relatedTarget = event.relatedTarget
+
+					if (
+						!(relatedTarget instanceof Node) ||
+						!event.currentTarget.contains(relatedTarget)
+					) {
+						setIsDragging(false)
+					}
+				}}
+				onDrop={(event) => {
+					event.preventDefault()
+					setIsDragging(false)
+
+					handleFiles(event.dataTransfer.files)
+				}}
+				className={cn(
+					'flex min-h-[210px] flex-col items-center justify-center gap-3 rounded-[14px] border border-dashed p-5 text-center transition-colors',
+					'border-color_system_blue',
+					isDragging && 'bg-color_bg_gray',
+					error && 'border-color_system_red',
+					disabled && 'cursor-not-allowed opacity-50'
+				)}
 			>
-				<input
-					ref={inputRef}
-					type='file'
-					multiple={multiple}
-					className='hidden'
-					onChange={(e) => handleFiles(e.target.files)}
-				/>
-
-				<p className='text-sm mb-2'>Перетащите файл сюда</p>
-				<p className='text-xs text-gray-500 mb-4'>или</p>
-
-				<button
-					onClick={() => inputRef.current?.click()}
-					className='inline-flex items-center rounded-md bg-color_system_blue px-4 py-2 text-sm text-color_text_white hover:bg-color_button_hover duration-200'
+				<svg
+					viewBox='0 0 24 24'
+					fill='none'
+					stroke='currentColor'
+					strokeWidth='1.5'
+					strokeLinecap='round'
+					strokeLinejoin='round'
+					className='h-9 w-9 text-color_system_blue'
+					aria-hidden='true'
 				>
-					Выберите на устройстве
-				</button>
+					<path d='M7 18H6a4 4 0 0 1-.9-7.9 7 7 0 0 1 13.8 0A4 4 0 0 1 18 18h-1' />
+					<path d='M12 21V12m-4 4 4-4 4 4' />
+				</svg>
 
-				<p className='mt-3 text-xs text-color_text_secondary'>
-					Максимальный размер {maxSizeMB} MB
-				</p>
+				<div className='space-y-1'>
+					<p className='supporting'>{description}</p>
+
+					<p className='caption text-color_text_secondary'>или</p>
+				</div>
+
+				<Button type='button' disabled={disabled} onClick={openFilePicker}>
+					{buttonLabel}
+				</Button>
+
+				<div className='caption space-y-1 text-color_text_secondary'>
+					{hint && <p>{hint}</p>}
+
+					<p>Максимальный размер: {maxSizeMB} МБ</p>
+				</div>
 			</div>
 
-			{files.map((file) => (
-				<FileItem
-					key={file.id}
-					file={file}
-					onRemove={() => removeFile(file.id)}
-					onUpload={() => onUploadFile(file)}
-				/>
-			))}
+			{error && (
+				<p
+					role='alert'
+					className='caption break-words text-color_system_red'
+				>
+					{error}
+				</p>
+			)}
 		</div>
 	)
 }

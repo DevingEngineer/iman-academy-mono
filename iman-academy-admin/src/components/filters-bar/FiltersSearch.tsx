@@ -1,22 +1,18 @@
-import { SearchInput } from '../ui/SearchInput'
+import { SearchInput } from '@/src/components/ui/SearchInput'
+import { cn } from '@/src/lib/cn'
+import type { ComponentProps } from 'react'
 
-type FiltersSearchProps = {
-	value: string
-	placeholder: string
-	onChange: (v: string) => void
-}
+type FiltersSearchProps = ComponentProps<typeof SearchInput>
 
-export const FiltersSearch = ({
-	value,
-	onChange,
-	placeholder,
-}: FiltersSearchProps) => {
+export const FiltersSearch = ({ className, ...props }: FiltersSearchProps) => {
 	return (
 		<SearchInput
-			value={value}
-			onChange={onChange}
-			placeholder={placeholder}
-			className='w-[380px]'
+			{...props}
+			className={cn(
+				'w-full min-w-0 max-w-[380px] basis-[30%] shrink-0',
+				'w850:max-w-none w850:basis-full',
+				className
+			)}
 		/>
 	)
 }

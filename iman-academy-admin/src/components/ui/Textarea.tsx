@@ -1,29 +1,46 @@
+'use client'
+
 import { cn } from '@/src/lib/cn'
+import type { ComponentPropsWithRef } from 'react'
+import { FormField, type FormFieldProps } from './FormField'
+import {
+	formControlBaseStyles,
+	formControlValidationStyles,
+} from './form-control.styles'
 
-type TextareaProps = React.TextareaHTMLAttributes<HTMLTextAreaElement> & {
-	label?: string
-	error?: boolean
-}
+type TextareaProps = ComponentPropsWithRef<'textarea'> &
+	Pick<FormFieldProps, 'label' | 'error' | 'supportText'>
 
-export const Textarea = (props: TextareaProps) => {
-	const { label, error, className, ...restProps } = props
-
+export const Textarea = ({
+	id,
+	label,
+	error,
+	supportText,
+	className,
+	'aria-describedby': ariaDescribedBy,
+	'aria-invalid': ariaInvalid,
+	...restProps
+}: TextareaProps) => {
 	return (
-		<div className='flex flex-col'>
-			<label htmlFor={props.id} className='font-medium leading-[138%]'>
-				{label}
-			</label>
-
-			<textarea
-				id={props.id}
-				{...restProps}
-				className={cn(
-					'py-[10px] px-[15px] rounded-lg my-[2px] border border-color_border_light outline-none bg-transparent',
-					error && 'border-color_system_red focus:border-color_system_red',
-					!error && 'focus:border-color_system_blue',
-					className
-				)}
-			/>
-		</div>
+		<FormField
+			id={id}
+			label={label}
+			error={error}
+			supportText={supportText}
+			aria-describedby={ariaDescribedBy}
+			aria-invalid={ariaInvalid}
+		>
+			{(fieldProps) => (
+				<textarea
+					{...restProps}
+					{...fieldProps}
+					className={cn(
+						formControlBaseStyles,
+						formControlValidationStyles[error ? 'error' : 'default'],
+						className
+					)}
+				/>
+			)}
+		</FormField>
 	)
 }

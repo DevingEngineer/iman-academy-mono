@@ -1,19 +1,32 @@
 import {
 	buttonBaseStyles,
+	buttonColors,
 	buttonSizes,
 	buttonVariants,
 } from '@/src/consts/button'
 import { cn } from '@/src/lib/cn'
-import { ButtonProps } from '@/src/types/button'
+import type { ButtonProps } from '@/src/types/button'
 
-export const Button = ({ className, children, ...props }: ButtonProps) => {
-	const variant = buttonVariants[props.variant || 'contained']
-	const size = buttonSizes[props.size || 'md']
-
+export const Button = ({
+	className,
+	children,
+	type = 'button',
+	variant = 'contained',
+	size = 'md',
+	color = 'primary',
+	...props
+}: ButtonProps) => {
 	return (
 		<button
-			className={cn(buttonBaseStyles, variant, size, className)}
 			{...props}
+			type={type}
+			className={cn(
+				buttonBaseStyles,
+				buttonSizes[size],
+				buttonVariants[variant],
+				buttonColors[color][variant],
+				className
+			)}
 		>
 			{children}
 		</button>

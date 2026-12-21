@@ -1,41 +1,46 @@
+'use client'
+
 import { cn } from '@/src/lib/cn'
+import type { ComponentPropsWithRef } from 'react'
+import { FormField, type FormFieldProps } from './FormField'
+import {
+	formControlBaseStyles,
+	formControlValidationStyles,
+} from './form-control.styles'
 
-type InputProps = React.InputHTMLAttributes<HTMLInputElement> & {
-	label?: string
-	error?: boolean
-	supportText?: string
-}
+type InputProps = ComponentPropsWithRef<'input'> &
+	Pick<FormFieldProps, 'label' | 'error' | 'supportText'>
 
-export const Input = (props: InputProps) => {
-	const { label, error, supportText, className, ...restProps } = props
-
+export const Input = ({
+	id,
+	label,
+	error,
+	supportText,
+	className,
+	'aria-describedby': ariaDescribedBy,
+	'aria-invalid': ariaInvalid,
+	...restProps
+}: InputProps) => {
 	return (
-		<div className='flex flex-col'>
-			<label htmlFor={props.id} className='font-medium leading-[138%]'>
-				{label}
-			</label>
-
-			<input
-				id={props.id}
-				{...restProps}
-				className={cn(
-					'py-[10px] px-[15px] rounded-lg my-[2px] border border-color_border_light bg-transparent',
-					error && 'border-color_system_red focus:border-color_system_red',
-					!error && 'focus:border-color_system_blue',
-					className
-				)}
-			/>
-
-			{supportText && (
-				<span
+		<FormField
+			id={id}
+			label={label}
+			error={error}
+			supportText={supportText}
+			aria-describedby={ariaDescribedBy}
+			aria-invalid={ariaInvalid}
+		>
+			{(fieldProps) => (
+				<input
+					{...restProps}
+					{...fieldProps}
 					className={cn(
-						'text-sm leading-[138%]',
-						error && 'text-color_system_red'
+						formControlBaseStyles,
+						formControlValidationStyles[error ? 'error' : 'default'],
+						className
 					)}
-				>
-					{supportText}
-				</span>
+				/>
 			)}
-		</div>
+		</FormField>
 	)
 }

@@ -4,7 +4,6 @@
 @tailwind components;
 @tailwind utilities;
 
-
 :root {
 	/* ================= Brand ================= */
 	--color-brand-primary: #1e48a1;

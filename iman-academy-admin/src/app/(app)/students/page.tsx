@@ -1,14 +1,15 @@
 import { PageHeader } from '@/src/components/ui/PageHeader'
-import { EnrollmentActions } from '@/src/modules/purchases/components/enrollment-actions/EnrollmentActions'
+import { Students } from '@/src/modules/students'
 
 const StudentsPage = () => {
 	return (
 		<>
 			<PageHeader
-				title='Список и прогресс'
-				description='Поиск, фильтры, доступ к курсам, блокировка/активация и сообщения.'
+				title='Студенты'
+				description='Информация о студентах, доступных курсах и прогрессе обучения.'
 			/>
-			<EnrollmentActions mode='enroll' />
+
+			<Students />
 		</>
 	)
 }

@@ -1,11 +1,20 @@
+import { cn } from '@/src/lib/cn'
+import type { ReactNode } from 'react'
+
 type FiltersBarProps = {
-	children: React.ReactNode
+	children: ReactNode
+	className?: string
 }
 
-export const FiltersBar = ({ children }: FiltersBarProps) => {
+export const FiltersBar = ({ children, className }: FiltersBarProps) => {
 	return (
-		<div className='rounded-lg p-5 border border-color_border_light bg-color_bg_white'>
-			<div className='flex items-center flex-wrap gap-5'>{children}</div>
+		<div
+			className={cn(
+				'flex min-w-0 flex-wrap items-center gap-3 rounded-lg border border-color_border_light bg-color_bg_white p-5 w650:p-3',
+				className
+			)}
+		>
+			{children}
 		</div>
 	)
 }

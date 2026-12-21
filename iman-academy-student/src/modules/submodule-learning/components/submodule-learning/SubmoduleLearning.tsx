@@ -3,7 +3,10 @@
 import { Button } from '@/src/components/UI/Button'
 import { Link } from '@/src/i18n/navigation'
 import { fetchStep, fetchSubModule } from '@/src/lib/auth-api'
-import { formatDurationMinutes, formatSecondsToTime } from '@/src/lib/course-utils'
+import {
+	formatDurationMinutes,
+	formatSecondsToTime,
+} from '@/src/lib/course-utils'
 import type { QuizStepDto, StepDto, SubModuleDto } from '@/src/types/auth'
 import { useEffect, useState } from 'react'
 import { QuizStepPlayer } from '../quiz-step-player/QuizStepPlayer'
@@ -11,6 +14,7 @@ import { QuizStepPlayer } from '../quiz-step-player/QuizStepPlayer'
 type SubmoduleLearningProps = {
 	courseId?: string
 	subModuleId: string
+	initialStepId?: string
 }
 
 type StepRequestState = {
@@ -72,7 +76,9 @@ const StepContent = ({ step }: { step: StepDto }) => {
 		if (!step.videoUrl) {
 			return (
 				<div className='rounded-2xl border border-dashed border-gray-300 bg-gray-50 p-8 text-center'>
-					<p className='font-medium text-primary_text'>Видео пока недоступно</p>
+					<p className='font-medium text-primary_text'>
+						Видео пока недоступно
+					</p>
 					<p className='mt-2 text-sm text-secondary_text'>
 						Ссылка на видео для этого шага ещё не добавлена.
 					</p>
@@ -112,11 +118,16 @@ const StepContent = ({ step }: { step: StepDto }) => {
 				</div>
 
 				{step.transcript && (
-					<details className='group rounded-2xl border border-gray-200 bg-white' open>
+					<details
+						className='group rounded-2xl border border-gray-200 bg-white'
+						open
+					>
 						<summary className='cursor-pointer list-none px-5 py-4 text-sm font-semibold text-primary_text'>
 							<span className='flex items-center justify-between'>
 								Конспект и транскрипт
-								<span className='text-secondary_text transition-transform group-open:rotate-180'>⌄</span>
+								<span className='text-secondary_text transition-transform group-open:rotate-180'>
+									⌄
+								</span>
 							</span>
 						</summary>
 						<p className='border-t border-gray-100 px-5 py-4 text-sm leading-relaxed text-secondary_text whitespace-pre-line'>
@@ -142,46 +153,54 @@ const StepContent = ({ step }: { step: StepDto }) => {
 					/>
 				</div>
 
-				{'attachments' in step && step.attachments && step.attachments.length > 0 && (
-					<div className='rounded-2xl border border-emerald-100 bg-emerald-50/50 p-5'>
-						<div className='mb-4'>
-							<h4 className='text-sm font-semibold text-primary_text'>
-								Дополнительные материалы
-							</h4>
-							<p className='mt-1 text-xs text-secondary_text'>
-								Файлы, которые помогут закрепить материал.
-							</p>
-						</div>
-						<ul className='grid gap-3 sm:grid-cols-2'>
-							{step.attachments.map((file) => (
-								<li
-									key={file.id}
-									className='flex min-w-0 items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white p-3 text-sm'
-								>
-									<div className='min-w-0'>
-										<span className='block truncate font-medium text-primary_text'>{file.name}</span>
-										<span className='mt-1 block text-xs text-secondary_text'>{file.mimeType}</span>
-									</div>
-									<a
-										href={file.url}
-										target='_blank'
-										rel='noopener noreferrer'
-										className='shrink-0 rounded-lg bg-[#2563EB] px-3 py-2 text-xs font-medium text-white transition-opacity hover:opacity-90'
+				{'attachments' in step &&
+					step.attachments &&
+					step.attachments.length > 0 && (
+						<div className='rounded-2xl border border-emerald-100 bg-emerald-50/50 p-5'>
+							<div className='mb-4'>
+								<h4 className='text-sm font-semibold text-primary_text'>
+									Дополнительные материалы
+								</h4>
+								<p className='mt-1 text-xs text-secondary_text'>
+									Файлы, которые помогут закрепить материал.
+								</p>
+							</div>
+							<ul className='grid gap-3 sm:grid-cols-2'>
+								{step.attachments.map((file) => (
+									<li
+										key={file.id}
+										className='flex min-w-0 items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white p-3 text-sm'
 									>
-										Открыть
-									</a>
-								</li>
-							))}
-						</ul>
-					</div>
-				)}
+										<div className='min-w-0'>
+											<span className='block truncate font-medium text-primary_text'>
+												{file.name}
+											</span>
+											<span className='mt-1 block text-xs text-secondary_text'>
+												{file.mimeType}
+											</span>
+										</div>
+										<a
+											href={file.url}
+											target='_blank'
+											rel='noopener noreferrer'
+											className='shrink-0 rounded-lg bg-[#2563EB] px-3 py-2 text-xs font-medium text-white transition-opacity hover:opacity-90'
+										>
+											Открыть
+										</a>
+									</li>
+								))}
+							</ul>
+						</div>
+					)}
 			</div>
 		)
 	}
 
 	return (
 		<div className='rounded-2xl border border-dashed border-gray-300 bg-gray-50 p-8 text-center'>
-			<p className='font-medium text-primary_text'>Содержание пока не добавлено</p>
+			<p className='font-medium text-primary_text'>
+				Содержание пока не добавлено
+			</p>
 			<p className='mt-2 text-sm text-secondary_text'>
 				Попробуйте вернуться к этому шагу позже.
 			</p>
@@ -189,33 +208,53 @@ const StepContent = ({ step }: { step: StepDto }) => {
 	)
 }
 
-export const SubmoduleLearning = ({ courseId, subModuleId }: SubmoduleLearningProps) => {
+export const SubmoduleLearning = ({
+	courseId,
+	subModuleId,
+	initialStepId,
+}: SubmoduleLearningProps) => {
 	const [submoduleRequest, setSubmoduleRequest] =
 		useState<SubmoduleRequestState | null>(null)
 	const [selectedStepId, setSelectedStepId] = useState<string | null>(null)
 	const [stepRequest, setStepRequest] = useState<StepRequestState | null>(null)
 
 	useEffect(() => {
+		let cancelled = false
+
 		fetchSubModule(subModuleId)
 			.then((data) => {
+				if (cancelled) return
+
 				const steps = [...data.steps].sort(
 					(first, second) => Number(first.order) - Number(second.order)
 				)
+
+				const initialStep = initialStepId
+					? steps.find((step) => step.id === initialStepId)
+					: undefined
+
 				setSubmoduleRequest({
 					id: subModuleId,
 					subModule: { ...data, steps },
 					error: null,
 				})
-				setSelectedStepId(steps[0]?.id ?? null)
+
+				setSelectedStepId(initialStep?.id ?? steps[0]?.id ?? null)
 			})
-			.catch(() =>
+			.catch(() => {
+				if (cancelled) return
+
 				setSubmoduleRequest({
 					id: subModuleId,
 					subModule: null,
 					error: 'Не удалось загрузить содержание подмодуля.',
 				})
-			)
-	}, [subModuleId])
+			})
+
+		return () => {
+			cancelled = true
+		}
+	}, [subModuleId, initialStepId])
 
 	useEffect(() => {
 		if (!selectedStepId) return
@@ -224,7 +263,8 @@ export const SubmoduleLearning = ({ courseId, subModuleId }: SubmoduleLearningPr
 
 		fetchStep(selectedStepId)
 			.then((data) => {
-				if (!cancelled) setStepRequest({ id: selectedStepId, step: data, error: null })
+				if (!cancelled)
+					setStepRequest({ id: selectedStepId, step: data, error: null })
 			})
 			.catch(() => {
 				if (!cancelled) {
@@ -265,7 +305,9 @@ export const SubmoduleLearning = ({ courseId, subModuleId }: SubmoduleLearningPr
 		return (
 			<section className='py-12 text-center'>
 				<div className='mx-auto max-w-md rounded-2xl border border-[#E6E8EC] bg-white p-8'>
-					<p className='text-secondary_text'>{error ?? 'Подмодуль не найден.'}</p>
+					<p className='text-secondary_text'>
+						{error ?? 'Подмодуль не найден.'}
+					</p>
 					{courseId && (
 						<Link
 							href={`/courses/${courseId}`}
@@ -279,11 +321,13 @@ export const SubmoduleLearning = ({ courseId, subModuleId }: SubmoduleLearningPr
 		)
 	}
 
-	const currentStepIndex = subModule.steps.findIndex((s) => s.id === selectedStepId)
-	const selectedStep = subModule.steps[currentStepIndex >= 0 ? currentStepIndex : 0]
+	const currentStepIndex = subModule.steps.findIndex(
+		(s) => s.id === selectedStepId
+	)
+	const selectedStep =
+		subModule.steps[currentStepIndex >= 0 ? currentStepIndex : 0]
 	const activeIndex = currentStepIndex >= 0 ? currentStepIndex : 0
-	const isStepLoading =
-		!!selectedStep && stepRequest?.id !== selectedStep.id
+	const isStepLoading = !!selectedStep && stepRequest?.id !== selectedStep.id
 	const stepError =
 		stepRequest?.id === selectedStep?.id ? stepRequest.error : null
 	const selectedStepWithDetails =
@@ -296,11 +340,16 @@ export const SubmoduleLearning = ({ courseId, subModuleId }: SubmoduleLearningPr
 		<section className='py-8'>
 			{courseId && (
 				<div className='mb-6 flex items-center gap-2 text-sm text-secondary_text'>
-					<Link href={`/courses/${courseId}`} className='hover:text-primary_text hover:underline'>
+					<Link
+						href={`/courses/${courseId}`}
+						className='hover:text-primary_text hover:underline'
+					>
 						← К содержанию курса
 					</Link>
 					<span>/</span>
-					<span className='truncate text-primary_text font-medium'>{subModule.title}</span>
+					<span className='truncate text-primary_text font-medium'>
+						{subModule.title}
+					</span>
 				</div>
 			)}
 
@@ -310,11 +359,14 @@ export const SubmoduleLearning = ({ courseId, subModuleId }: SubmoduleLearningPr
 						<span className='rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-[#2563EB]'>
 							Подмодуль
 						</span>
-						<h1 className='h1 mt-2 text-primary_text'>{subModule.title}</h1>
+						<h1 className='h1 mt-2 text-primary_text'>
+							{subModule.title}
+						</h1>
 					</div>
 					{subModule.estimatedDurationMinutes && (
 						<span className='text-xs text-secondary_text'>
-							~{formatDurationMinutes(subModule.estimatedDurationMinutes)}
+							~
+							{formatDurationMinutes(subModule.estimatedDurationMinutes)}
 						</span>
 					)}
 				</div>
@@ -339,7 +391,9 @@ export const SubmoduleLearning = ({ courseId, subModuleId }: SubmoduleLearningPr
 					<nav className='mt-3 space-y-1.5' aria-label='Шаги подмодуля'>
 						{subModule.steps.map((step, index) => {
 							const isSelected = step.id === selectedStep?.id
-							const stepBadge = getStepTypeLabel(getRuntimeStepType(step))
+							const stepBadge = getStepTypeLabel(
+								getRuntimeStepType(step)
+							)
 
 							return (
 								<button
@@ -357,12 +411,20 @@ export const SubmoduleLearning = ({ courseId, subModuleId }: SubmoduleLearningPr
 											{index + 1}
 										</span>
 										<span className='min-w-0'>
-											<span className='block text-sm font-semibold leading-snug'>{step.title}</span>
+											<span className='block text-sm font-semibold leading-snug'>
+												{step.title}
+											</span>
 											<span className='mt-2 flex items-center gap-2 text-xs text-secondary_text'>
-												<span className={`rounded-full px-2 py-0.5 font-medium ring-1 ${getStepTypeStyles(getRuntimeStepType(step))}`}>
+												<span
+													className={`rounded-full px-2 py-0.5 font-medium ring-1 ${getStepTypeStyles(
+														getRuntimeStepType(step)
+													)}`}
+												>
 													{stepBadge}
 												</span>
-												{step.estimatedDurationMinutes ? `~${step.estimatedDurationMinutes} мин.` : null}
+												{step.estimatedDurationMinutes
+													? `~${step.estimatedDurationMinutes} мин.`
+													: null}
 											</span>
 										</span>
 									</span>
@@ -377,10 +439,17 @@ export const SubmoduleLearning = ({ courseId, subModuleId }: SubmoduleLearningPr
 						<div>
 							<div className='mb-8 border-b border-[#E6E8EC] pb-6'>
 								<div className='mb-3 flex flex-wrap items-center gap-2 text-xs text-secondary_text'>
-									<span className={`rounded-full px-2.5 py-1 font-semibold ring-1 ${getStepTypeStyles(selectedStepWithDetails?.stepType ?? selectedStep.stepType)}`}>
+									<span
+										className={`rounded-full px-2.5 py-1 font-semibold ring-1 ${getStepTypeStyles(
+											selectedStepWithDetails?.stepType ??
+												selectedStep.stepType
+										)}`}
+									>
 										{getStepTypeLabel(
 											selectedStepWithDetails
-												? getRuntimeStepType(selectedStepWithDetails)
+												? getRuntimeStepType(
+														selectedStepWithDetails
+												  )
 												: getRuntimeStepType(selectedStep)
 										)}
 									</span>
@@ -391,7 +460,9 @@ export const SubmoduleLearning = ({ courseId, subModuleId }: SubmoduleLearningPr
 									)}
 								</div>
 								<div className='flex items-start justify-between gap-4'>
-									<h2 className='h2 text-primary_text'>{selectedStep.title}</h2>
+									<h2 className='h2 text-primary_text'>
+										{selectedStep.title}
+									</h2>
 									<span className='hidden shrink-0 text-xs font-medium text-secondary_text sm:block'>
 										Шаг {activeIndex + 1} из {subModule.steps.length}
 									</span>
@@ -415,14 +486,20 @@ export const SubmoduleLearning = ({ courseId, subModuleId }: SubmoduleLearningPr
 							) : null}
 						</div>
 					) : (
-						<p className='text-secondary_text'>В этом подмодуле пока нет шагов.</p>
+						<p className='text-secondary_text'>
+							В этом подмодуле пока нет шагов.
+						</p>
 					)}
 
 					{subModule.steps.length > 0 && (
 						<div className='mt-12 flex items-center justify-between gap-3 border-t border-[#E6E8EC] pt-6'>
 							<Button
 								variant='outlined'
-								onClick={() => setSelectedStepId(subModule.steps[activeIndex - 1]?.id ?? null)}
+								onClick={() =>
+									setSelectedStepId(
+										subModule.steps[activeIndex - 1]?.id ?? null
+									)
+								}
 								disabled={!hasPrev}
 								className='px-4 !text-primary_text'
 							>
@@ -436,14 +513,21 @@ export const SubmoduleLearning = ({ courseId, subModuleId }: SubmoduleLearningPr
 							{hasNext ? (
 								<Button
 									variant='contained'
-									onClick={() => setSelectedStepId(subModule.steps[activeIndex + 1]?.id ?? null)}
+									onClick={() =>
+										setSelectedStepId(
+											subModule.steps[activeIndex + 1]?.id ?? null
+										)
+									}
 									className='px-5'
 								>
 									Следующий шаг →
 								</Button>
 							) : courseId ? (
 								<Link href={`/courses/${courseId}`}>
-									<Button variant='contained' className='bg-green-600 hover:bg-green-700 px-5'>
+									<Button
+										variant='contained'
+										className='bg-green-600 hover:bg-green-700 px-5'
+									>
 										Завершить тему ✓
 									</Button>
 								</Link>

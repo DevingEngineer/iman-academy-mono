@@ -1,17 +1,19 @@
 import { getAccessToken } from '@/src/lib/auth'
 import {
 	AuthApiError,
-	type CurrentUserResponse,
 	type CourseDto,
-	type StudentEnrollmentDto,
-	type SyllabusTreeDto,
-	type SubModuleDto,
-	type StepDto,
+	type CurrentUserResponse,
 	type LoginRequest,
 	type ProblemDetails,
 	type RegisterRequest,
+	type StepDto,
+	type StudentEnrollmentDto,
+	type SubModuleDto,
+	type SyllabusTreeDto,
 	type TokenResponse,
 } from '@/src/types/auth'
+import { IS_MOCK_API_ENABLED } from '../config/mock-api'
+import type { StudentLearningDto } from '../types/student-learning'
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL!
 
@@ -45,7 +47,9 @@ function getCsrfToken(): string | null {
 	return null
 }
 
-async function buildHeaders(includeAuth = false): Promise<Record<string, string>> {
+async function buildHeaders(
+	includeAuth = false
+): Promise<Record<string, string>> {
 	await ensureCsrfCookie()
 
 	const headers: Record<string, string> = {
@@ -107,7 +111,9 @@ async function parseAuthError(response: Response): Promise<AuthApiError> {
 		}
 
 		const message =
-			messages.length > 0 ? messages.join('\n') : `Request failed (${status})`
+			messages.length > 0
+				? messages.join('\n')
+				: `Request failed (${status})`
 
 		return new AuthApiError(message, status, data, text)
 	} catch {
@@ -214,23 +220,63 @@ export async function fetchCurrentUser(): Promise<CurrentUserResponse> {
 }
 
 export async function fetchCourses(): Promise<CourseDto[]> {
+	if (IS_MOCK_API_ENABLED) {
+		const { mockFetchCourses } = await import(
+			'@/src/mocks/services/courses.mock-api'
+		)
+
+		return mockFetchCourses()
+	}
+
 	return authRequest<CourseDto[]>('/api/courses', { method: 'GET' }, true)
 }
 
 export async function fetchMyCourses(): Promise<CourseDto[]> {
-	return authRequest<CourseDto[]>('/api/enrollments/my', { method: 'GET' }, true)
+	if (IS_MOCK_API_ENABLED) {
+		const { mockFetchMyCourses } = await import(
+			'@/src/mocks/services/courses.mock-api'
+		)
+
+		return mockFetchMyCourses()
+	}
+
+	return authRequest<CourseDto[]>(
+		'/api/enrollments/my',
+		{ method: 'GET' },
+		true
+	)
 }
 
 export async function requestEnrollment(courseId: string): Promise<void> {
-	await authRequest<void>('/api/enrollments/request', {
-		method: 'POST',
-		body: JSON.stringify({ courseId }),
-	}, true)
+	if (IS_MOCK_API_ENABLED) {
+		const { mockRequestEnrollment } = await import(
+			'@/src/mocks/services/courses.mock-api'
+		)
+
+		return mockRequestEnrollment(courseId)
+	}
+
+	await authRequest<void>(
+		'/api/enrollments/request',
+		{
+			method: 'POST',
+			body: JSON.stringify({ courseId }),
+		},
+		true
+	)
 }
 
 export async function fetchMyCourseEnrollment(
 	courseId: string
 ): Promise<StudentEnrollmentDto> {
+	if (IS_MOCK_API_ENABLED) {
+		const { mockFetchMyCourseEnrollment } = await import(
+			'@/src/mocks/services/courses.mock-api'
+		)
+
+		return mockFetchMyCourseEnrollment(courseId)
+	}
+
 	return authRequest<StudentEnrollmentDto>(
 		`/api/enrollments/my/${courseId}`,
 		{ method: 'GET' },
@@ -238,13 +284,49 @@ export async function fetchMyCourseEnrollment(
 	)
 }
 
+export async function fetchStudentLearning(): Promise<StudentLearningDto> {
+	if (IS_MOCK_API_ENABLED) {
+		const { mockFetchStudentLearning } = await import(
+			'@/src/mocks/services/student-learning.mock-api'
+		)
+
+		return mockFetchStudentLearning()
+	}
+
+	return authRequest<StudentLearningDto>(
+		'/api/students/me/learning',
+		{ method: 'GET' },
+		true
+	)
+}
+
 export async function fetchCourse(courseId: string): Promise<CourseDto> {
-	return authRequest<CourseDto>(`/api/courses/${courseId}`, { method: 'GET' }, true)
+	if (IS_MOCK_API_ENABLED) {
+		const { mockFetchCourse } = await import(
+			'@/src/mocks/services/courses.mock-api'
+		)
+
+		return mockFetchCourse(courseId)
+	}
+
+	return authRequest<CourseDto>(
+		`/api/courses/${courseId}`,
+		{ method: 'GET' },
+		true
+	)
 }
 
 export async function fetchCourseSyllabus(
 	courseId: string
 ): Promise<SyllabusTreeDto> {
+	if (IS_MOCK_API_ENABLED) {
+		const { mockFetchCourseSyllabus } = await import(
+			'@/src/mocks/services/courses.mock-api'
+		)
+
+		return mockFetchCourseSyllabus(courseId)
+	}
+
 	return authRequest<SyllabusTreeDto>(
 		`/api/courses/syllabus/${courseId}`,
 		{ method: 'GET' },
@@ -252,7 +334,17 @@ export async function fetchCourseSyllabus(
 	)
 }
 
-export async function fetchSubModule(subModuleId: string): Promise<SubModuleDto> {
+export async function fetchSubModule(
+	subModuleId: string
+): Promise<SubModuleDto> {
+	if (IS_MOCK_API_ENABLED) {
+		const { mockFetchSubModule } = await import(
+			'@/src/mocks/services/courses.mock-api'
+		)
+
+		return mockFetchSubModule(subModuleId)
+	}
+
 	return authRequest<SubModuleDto>(
 		`/api/submodules/${subModuleId}`,
 		{ method: 'GET' },
@@ -261,6 +353,14 @@ export async function fetchSubModule(subModuleId: string): Promise<SubModuleDto>
 }
 
 export async function fetchStep(stepId: string): Promise<StepDto> {
+	if (IS_MOCK_API_ENABLED) {
+		const { mockFetchStep } = await import(
+			'@/src/mocks/services/courses.mock-api'
+		)
+
+		return mockFetchStep(stepId)
+	}
+
 	return authRequest<StepDto>(`/api/steps/${stepId}`, { method: 'GET' }, true)
 }
 
@@ -272,15 +372,12 @@ export async function loginWithGoogleIdToken(
 	let response: Response
 
 	try {
-		response = await fetch(
-			`${API_BASE}/api/auth/frontend/google-id-token`,
-			{
-				method: 'POST',
-				credentials: 'include',
-				headers,
-				body: JSON.stringify({ idToken }),
-			}
-		)
+		response = await fetch(`${API_BASE}/api/auth/frontend/google-id-token`, {
+			method: 'POST',
+			credentials: 'include',
+			headers,
+			body: JSON.stringify({ idToken }),
+		})
 	} catch {
 		throw new AuthApiError(
 			'Не удалось подключиться к серверу. Проверьте, что API запущен и доступен.',

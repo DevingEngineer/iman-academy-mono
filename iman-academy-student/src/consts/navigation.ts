@@ -4,19 +4,11 @@ export const NAVIGATION_ITEMS = [
 		path: '/',
 	},
 	{
-		label: 'Уроки',
+		label: 'Каталог курсов',
 		path: '/courses',
 	},
 	{
-		label: 'Тестирования',
-		path: '/testing',
-	},
-	{
-		label: 'Сертификаты',
-		path: '/certificates',
-	},
-	{
-		label: 'Оплата и доступ',
-		path: '/payment',
+		label: 'Мои курсы',
+		path: '/my-courses',
 	},
 ] as const
