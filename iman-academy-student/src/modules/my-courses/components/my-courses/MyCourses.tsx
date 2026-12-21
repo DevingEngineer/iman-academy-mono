@@ -15,7 +15,7 @@ export const MyCourses = () => {
 					</div>
 					<Link
 						href='/courses'
-						className='py-[7px] px-[14px] border border-border_devider body2 rounded-full !font-normal'
+						className='py-[7px] px-[14px] border border-border_devider body2 rounded-full !font-normal whitespace-nowrap'
 					>
 						Перейти в каталог
 					</Link>

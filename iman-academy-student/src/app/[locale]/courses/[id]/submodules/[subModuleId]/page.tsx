@@ -7,15 +7,26 @@ type PageProps = {
 		id: string
 		subModuleId: string
 	}>
+	searchParams: Promise<{
+		stepId?: string | string[]
+	}>
 }
 
-const SubmodulePage = async ({ params }: PageProps) => {
+const SubmodulePage = async ({ params, searchParams }: PageProps) => {
 	const { id, subModuleId } = await params
+	const { stepId } = await searchParams
+
+	const initialStepId = typeof stepId === 'string' ? stepId : undefined
 
 	return (
 		<MainLayout>
 			<StudentProfileHeader />
-			<SubmoduleLearning courseId={id} subModuleId={subModuleId} />
+
+			<SubmoduleLearning
+				courseId={id}
+				subModuleId={subModuleId}
+				initialStepId={initialStepId}
+			/>
 		</MainLayout>
 	)
 }
